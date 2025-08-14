@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "glp1-tracker",
+    "name": "GLP-1 Tracker",
     "slug": "glp1-tracker",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -13,17 +13,24 @@
       "backgroundColor": "#ffffff"
     },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.glp1tracker.app"
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.glp1tracker.app"
     },
     "web": {
-      "favicon": "./assets/favicon.png"
-    }
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    },
+    "scheme": "glp1-tracker",
+    "plugins": [
+      "expo-router"
+    ]
   }
 }

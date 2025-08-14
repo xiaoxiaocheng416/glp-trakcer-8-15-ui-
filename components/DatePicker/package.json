@@ -1,0 +1,32 @@
+{
+  "name": "react-native-infinite-date-picker",
+  "version": "1.0.0",
+  "description": "A standalone React Native date picker with infinite scrolling",
+  "main": "index.ts",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [
+    "react-native",
+    "date-picker",
+    "infinite-scroll",
+    "date",
+    "calendar",
+    "ios",
+    "android"
+  ],
+  "author": "Your Name",
+  "license": "MIT",
+  "peerDependencies": {
+    "react": ">=16.8.0",
+    "react-native": ">=0.60.0"
+  },
+  "optionalDependencies": {
+    "@expo/vector-icons": "^14.0.0"
+  },
+  "devDependencies": {
+    "@types/react": "^18.0.0",
+    "@types/react-native": "^0.72.0",
+    "typescript": "^5.0.0"
+  }
+}
