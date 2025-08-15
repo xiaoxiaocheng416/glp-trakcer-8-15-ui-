@@ -1,14 +1,21 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   TouchableOpacity,
-  Animated,
+  LayoutAnimation,
+  Platform,
+  UIManager,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { InfiniteDatePicker } from './InfiniteDatePicker';
 import { createDateContext, getContextualText } from '../utils/dateContext';
+
+// Enable LayoutAnimation on Android
+if (Platform.OS === 'android' && UIManager.setLayoutAnimationEnabledExperimental) {
+  UIManager.setLayoutAnimationEnabledExperimental(true);
+}
 
 export interface GlobalDateHeaderProps {
   variant?: 'greeting' | 'title';
@@ -30,7 +37,6 @@ export const GlobalDateHeader: React.FC<GlobalDateHeaderProps> = ({
   defaultExpanded = false,
 }) => {
   const [isExpanded, setIsExpanded] = useState(defaultExpanded);
-  const animatedHeight = useRef(new Animated.Value(defaultExpanded ? 1 : 0)).current;
   
   // Get contextual date information
   const dateContext = createDateContext(selectedDate);
@@ -55,16 +61,27 @@ export const GlobalDateHeader: React.FC<GlobalDateHeaderProps> = ({
     return date.toLocaleDateString('en-US', options);
   };
 
-  // Toggle expand/collapse
+  // Toggle expand/collapse with LayoutAnimation
   const toggleExpand = () => {
-    const toValue = isExpanded ? 0 : 1;
+    // Performance measurement
+    if (__DEV__) {
+      console.time('DayPicker_Animation');
+    }
     
-    Animated.spring(animatedHeight, {
-      toValue,
-      useNativeDriver: false,
-      tension: 100,
-      friction: 10,
-    }).start();
+    // Configure animation before state change
+    LayoutAnimation.configureNext(
+      LayoutAnimation.create(
+        200, // duration in ms
+        LayoutAnimation.Types.easeInEaseOut,
+        LayoutAnimation.Properties.opacity
+      ),
+      () => {
+        // Animation completed callback
+        if (__DEV__) {
+          console.timeEnd('DayPicker_Animation');
+        }
+      }
+    );
     
     setIsExpanded(!isExpanded);
   };
@@ -117,26 +134,15 @@ export const GlobalDateHeader: React.FC<GlobalDateHeaderProps> = ({
         </TouchableOpacity>
       </View>
       
-      {/* Animated date picker container */}
-      <Animated.View 
-        style={[
-          styles.datePickerContainer,
-          { 
-            height: animatedHeight.interpolate({
-              inputRange: [0, 1],
-              outputRange: [0, 80],
-            }),
-            opacity: animatedHeight,
-          }
-        ]}
-      >
-        {isExpanded && (
+      {/* Simple conditional rendering with LayoutAnimation */}
+      {isExpanded && (
+        <View style={styles.datePickerContainer}>
           <InfiniteDatePicker 
             selectedDate={selectedDate}
             onDateSelect={handleDateSelect}
           />
-        )}
-      </Animated.View>
+        </View>
+      )}
     </View>
   );
 };
@@ -144,6 +150,7 @@ export const GlobalDateHeader: React.FC<GlobalDateHeaderProps> = ({
 const styles = StyleSheet.create({
   container: {
     backgroundColor: '#FFFFFF',
+    paddingTop: 8,
   },
   headerSection: {
     flexDirection: 'row',
@@ -193,10 +200,11 @@ const styles = StyleSheet.create({
     color: '#667eea',
   },
   datePickerContainer: {
-    overflow: 'hidden',
     borderTopWidth: 1,
     borderTopColor: '#f3f4f6',
     borderBottomWidth: 1,
     borderBottomColor: '#f3f4f6',
+    backgroundColor: '#FFFFFF',
+    overflow: 'hidden',
   },
 });

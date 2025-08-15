@@ -4,6 +4,7 @@ import { addDays, differenceInDays, differenceInHours } from 'date-fns';
 // @ts-ignore - JavaScript module
 import { 
   calculateConcentration,
+  calculateRemainingMg,
   getPhase,
   getPhaseColor,
   getDescription,
@@ -88,6 +89,9 @@ interface AppState {
   getMoodForDate: (date: Date) => MoodRecord | null;
   getWeightForDate: (date: Date) => WeightRecord | null;
   getConcentrationForDate: (date: Date) => number;
+  getRemainingMgForDate: (date: Date) => number;
+  getTotalInjectedMg: (upToDate?: Date) => number;
+  getCurrentMgAndPercentage: () => { remainingMg: number; percentage: number };
   getLatestPhoto: (upToDate?: Date) => Photo | null;
   setSelectedDate: (date: Date) => void;
   getLastInjection: () => Injection | null;
@@ -659,6 +663,32 @@ export const useStore = create<AppState>((set, get) => ({
   getConcentrationForDate: (date: Date) => {
     const { injections } = get();
     return calculateConcentration(injections, date);
+  },
+  getRemainingMgForDate: (date: Date) => {
+    const { injections } = get();
+    return calculateRemainingMg(injections, date);
+  },
+  getTotalInjectedMg: (upToDate?: Date) => {
+    const { injections } = get();
+    const targetDate = upToDate || new Date();
+    
+    return injections
+      .filter(injection => {
+        const injDate = injection.date instanceof Date ? injection.date : new Date(injection.date);
+        return injDate <= targetDate;
+      })
+      .reduce((sum, injection) => sum + parseFloat(injection.dose.toString()), 0);
+  },
+  getCurrentMgAndPercentage: () => {
+    const now = new Date();
+    const remainingMg = get().getRemainingMgForDate(now);
+    const totalMg = get().getTotalInjectedMg(now);
+    const percentage = totalMg > 0 ? (remainingMg / totalMg) * 100 : 0;
+    
+    return {
+      remainingMg: parseFloat(remainingMg.toFixed(2)),
+      percentage: Math.round(percentage)
+    };
   },
 
   getLatestPhoto: (upToDate?: Date) => {

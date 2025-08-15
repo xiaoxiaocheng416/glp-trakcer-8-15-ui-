@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   View,
   StyleSheet,
@@ -11,10 +11,11 @@ import {
 } from 'react-native';
 import { ConcentrationRing } from '../../components/ConcentrationRing';
 import { GlobalDateHeader } from '../../components/DatePicker';
+import { TodaysLogCard } from '../../components/TodaysLogCard';
 import { useStore } from '../../stores/useStore';
 import { theme } from '../../constants/theme';
 import { format, formatDistanceToNow } from 'date-fns';
-import { Calendar, TrendingDown, Smile, Frown, Meh, Heart, Zap, AlertCircle } from 'lucide-react-native';
+import { Calendar, Smile, Frown, Meh, Heart, Zap, AlertCircle, Syringe } from 'lucide-react-native';
 import { Button, Card, Typography } from '../../components/ui';
 
 const moodEmojis = [
@@ -25,11 +26,20 @@ const moodEmojis = [
   { mood: 'bad', emoji: '😔', icon: Frown, color: theme.colors.danger },
 ];
 
+// Helper function to check if a date is today
+const isDateToday = (date: Date): boolean => {
+  const today = new Date();
+  return date.getDate() === today.getDate() &&
+         date.getMonth() === today.getMonth() &&
+         date.getFullYear() === today.getFullYear();
+};
+
 export default function HomeScreen() {
   const [moodModalVisible, setMoodModalVisible] = useState(false);
   const [sideEffectModalVisible, setSideEffectModalVisible] = useState(false);
   const [selectedSymptoms, setSelectedSymptoms] = useState<string[]>([]);
   const [selectedSeverity, setSelectedSeverity] = useState<'mild' | 'moderate' | 'severe'>('mild');
+  const [realtimeUpdate, setRealtimeUpdate] = useState(0); // Force re-render for real-time updates
   
   const {
     user,
@@ -37,6 +47,9 @@ export default function HomeScreen() {
     setSelectedDate,
     getCurrentConcentration,
     getConcentrationForDate,
+    getRemainingMgForDate,
+    getTotalInjectedMg,
+    getCurrentMgAndPercentage,
     getMoodForDate,
     getJourneyDays,
     getTotalWeightLost,
@@ -50,7 +63,27 @@ export default function HomeScreen() {
     weightRecords,
   } = useStore();
 
-  const concentration = getConcentrationForDate(selectedDate);
+  // Check if viewing today
+  const isViewingToday = isDateToday(selectedDate);
+  
+  // Get concentration data based on whether viewing today or a specific date
+  const concentrationData = isViewingToday 
+    ? getCurrentMgAndPercentage() 
+    : {
+        remainingMg: parseFloat(getRemainingMgForDate(selectedDate).toFixed(2)),
+        percentage: Math.round((getRemainingMgForDate(selectedDate) / getTotalInjectedMg(selectedDate)) * 100) || 0
+      };
+
+  // Real-time updates for today only
+  useEffect(() => {
+    if (!isViewingToday) return;
+    
+    const interval = setInterval(() => {
+      setRealtimeUpdate(prev => prev + 1); // Trigger re-render
+    }, 60000); // Update every minute
+    
+    return () => clearInterval(interval);
+  }, [isViewingToday]);
   const journeyDays = getJourneyDays();
   const weightLost = getTotalWeightLost();
   const nextInjectionDate = getNextInjectionDate();
@@ -125,7 +158,17 @@ export default function HomeScreen() {
         <View style={styles.contentContainer}>
 
         <Card variant="elevated" style={{ alignItems: 'center', marginBottom: theme.spacing.lg }}>
-          <ConcentrationRing percentage={concentration} />
+          <View style={styles.concentrationHeader}>
+            <Syringe size={24} color={theme.colors.primary} />
+            <Typography variant="h3" style={{ marginLeft: theme.spacing.sm }}>
+              Medication Level
+            </Typography>
+          </View>
+          
+          <ConcentrationRing 
+            remainingMg={concentrationData.remainingMg} 
+            percentage={concentrationData.percentage} 
+          />
           <View style={styles.stats}>
             <View style={styles.statItem}>
               <Typography variant="h2" weight="bold">{journeyDays}</Typography>
@@ -161,6 +204,10 @@ export default function HomeScreen() {
             </TouchableOpacity>
           </Card>
         )}
+
+        <TodaysLogCard
+          selectedDate={selectedDate}
+        />
 
         <Card variant="elevated" style={{ marginBottom: theme.spacing.lg }}>
           <TouchableOpacity 
@@ -228,24 +275,6 @@ export default function HomeScreen() {
           </TouchableOpacity>
         </Card>
 
-        <View style={styles.quickStats}>
-          <Card variant="bordered" style={{ flex: 1, alignItems: 'center', backgroundColor: theme.colors.primary + '15' }}>
-            <TrendingDown size={20} color={theme.colors.primary} />
-            <Typography variant="h3" weight="bold" style={{ marginTop: theme.spacing.sm }}>
-              {weightRecords.length > 0 
-                ? weightRecords[0].weight 
-                : '--'}
-            </Typography>
-            <Typography variant="caption" color="secondary" style={{ marginTop: theme.spacing.xs }}>Current Weight</Typography>
-          </Card>
-          <Card variant="bordered" style={{ flex: 1, alignItems: 'center', backgroundColor: theme.colors.success + '15' }}>
-            <Calendar size={20} color={theme.colors.success} />
-            <Typography variant="h3" weight="bold" style={{ marginTop: theme.spacing.sm }}>
-              {lastInjection ? format(lastInjection.date, 'MMM d') : 'None'}
-            </Typography>
-            <Typography variant="caption" color="secondary" style={{ marginTop: theme.spacing.xs }}>Last Injection</Typography>
-          </Card>
-        </View>
         </View>
       </ScrollView>
 
@@ -363,6 +392,12 @@ const styles = StyleSheet.create({
   contentContainer: {
     padding: theme.spacing.md,
   },
+  concentrationHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: theme.spacing.md,
+    alignSelf: 'stretch',
+  },
   stats: {
     flexDirection: 'row',
     marginTop: theme.spacing.xl,
@@ -402,10 +437,6 @@ const styles = StyleSheet.create({
   moodEmojiRow: {
     flexDirection: 'row',
     marginBottom: theme.spacing.sm,
-  },
-  quickStats: {
-    flexDirection: 'row',
-    gap: theme.spacing.md,
   },
   modalOverlay: {
     flex: 1,

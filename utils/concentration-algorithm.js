@@ -224,6 +224,66 @@ function calculateConcentration(injections, targetDate, medication = null) {
 }
 
 /**
+ * Calculate remaining effective drug amount in mg from multiple injections
+ * @param {Array} injections - Array of injection records
+ * @param {Date|string} targetDate - Date to calculate remaining amount for
+ * @param {string} medication - Medication name (optional, will use from injections)
+ * @returns {number} Total remaining effective drug amount in mg
+ */
+function calculateRemainingMg(injections, targetDate, medication = null) {
+  if (!injections || injections.length === 0) {
+    return 0;
+  }
+  
+  const targDate = targetDate instanceof Date ? targetDate : new Date(targetDate);
+  let totalRemainingMg = 0;
+  
+  // Filter out future injections
+  const validInjections = injections.filter(injection => {
+    const injDate = injection.date instanceof Date ? injection.date : new Date(injection.date);
+    return injDate <= targDate;
+  });
+  
+  validInjections.forEach(injection => {
+    const injDate = injection.date instanceof Date ? injection.date : new Date(injection.date);
+    const hoursSinceInjection = (targDate.getTime() - injDate.getTime()) / (1000 * 60 * 60);
+    
+    if (hoursSinceInjection < 0) return; // Skip future injections
+    
+    const doseMg = parseFloat(injection.dose);
+    const med = medication || injection.medication || 'Ozempic';
+    
+    // Get drug parameters
+    const drug = DRUG_PARAMS[med] || DRUG_PARAMS['Ozempic'];
+    const ke = keFromHalfLife(drug.halfLifeHours);
+    
+    // Calculate Ka from Tmax if available
+    let ka = null;
+    if (drug.tMaxHours) {
+      try {
+        ka = solveKaFromTmax(ke, drug.tMaxHours);
+      } catch (e) {
+        ka = null;
+      }
+    }
+    
+    if (!ka) {
+      // Fallback to simple exponential decay if no Tmax data
+      const halfLives = hoursSinceInjection / drug.halfLifeHours;
+      const remainingMg = doseMg * Math.pow(0.5, halfLives);
+      totalRemainingMg += remainingMg;
+    } else {
+      // Use Bateman model to get effective remaining mg
+      const scale = drug.scale || 1;
+      const effectiveMg = batemanContribution(hoursSinceInjection, doseMg, ke, ka, scale);
+      totalRemainingMg += effectiveMg;
+    }
+  });
+  
+  return totalRemainingMg;
+}
+
+/**
  * Calculate cumulative concentration with detailed results
  * @param {Array} injections - Array of injection records
  * @param {Date|string} targetDate - Date to calculate concentration for
@@ -487,6 +547,7 @@ if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     // Main functions
     calculateConcentration,
+    calculateRemainingMg,
     calculateCumulativeConcentration,
     calculateSingleInjectionConcentration,
     generateConcentrationCurve,
@@ -516,6 +577,7 @@ if (typeof module !== 'undefined' && module.exports) {
 // For ES6 module environments
 if (typeof exports !== 'undefined') {
   exports.calculateConcentration = calculateConcentration;
+  exports.calculateRemainingMg = calculateRemainingMg;
   exports.calculateCumulativeConcentration = calculateCumulativeConcentration;
   exports.calculateSingleInjectionConcentration = calculateSingleInjectionConcentration;
   exports.generateConcentrationCurve = generateConcentrationCurve;

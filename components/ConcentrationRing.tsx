@@ -4,12 +4,14 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { theme } from '../constants/theme';
 
 interface ConcentrationRingProps {
+  remainingMg: number;
   percentage: number;
   size?: number;
   strokeWidth?: number;
 }
 
 export const ConcentrationRing: React.FC<ConcentrationRingProps> = ({
+  remainingMg,
   percentage,
   size = 200,
   strokeWidth = 12,
@@ -49,8 +51,9 @@ export const ConcentrationRing: React.FC<ConcentrationRingProps> = ({
         />
       </Svg>
       <View style={styles.textContainer}>
-        <Text style={styles.percentage}>{Math.round(percentage)}%</Text>
-        <Text style={styles.label}>Concentration</Text>
+        <Text style={styles.mgAmount}>{remainingMg.toFixed(2)}mg</Text>
+        <Text style={styles.percentage}>({percentage}%)</Text>
+        <Text style={styles.label}>Remaining</Text>
       </View>
     </View>
   );
@@ -71,14 +74,21 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  percentage: {
-    fontSize: theme.fontSize['4xl'],
+  mgAmount: {
+    fontSize: 32,
     fontWeight: '700',
     color: theme.colors.text,
+    marginBottom: theme.spacing.xs,
+  },
+  percentage: {
+    fontSize: 16,
+    fontWeight: '400',
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.xs,
   },
   label: {
-    fontSize: theme.fontSize.sm,
+    fontSize: 12,
     color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
+    fontWeight: '400',
   },
 });
